@@ -9,6 +9,6 @@ On each device they read the page down to the end, open a film and a poster, swi
 - `phones/android.mjs`: Chrome in the Android emulator, driven by Playwright
 - `medir.js`: the measuring, which runs inside the page
 
-To run it, open the Actions tab and start "Phones". A simulator uses Apple's real Safari, but it is still not a phone in the hand: it says nothing about speed or battery.
+To run it, open the Actions tab and start "Phones". A simulator uses Apple's real Safari, but it is still not a phone in the hand: it says nothing about speed or battery. On iPhones and iPads the buttons are pressed by script; tapping and swiping with a finger are checked on Android.
 
 I decide what has to be true on the page. AI coding agents write the code.

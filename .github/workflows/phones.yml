@@ -11,7 +11,7 @@ jobs:
     name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
     strategy:
       fail-fast: false
-      max-parallel: 3
+      max-parallel: 2
       matrix:
         include:
           - { on: macos-26, ios: '26.5', device: iPhone 17e }
@@ -39,7 +39,7 @@ jobs:
           - { api: 34, profile: small_phone, device: Small phone }
           - { api: 35, profile: medium_tablet, device: Tablet }
           - { api: 36, profile: pixel_7, device: 'Pixel 7, letters at 130%', more: '--letters=1.3' }
-          - { api: 36, profile: pixel_7, device: 'Pixel 7, inside an app, letters at 130%', more: '--letters=1.3 --app' }
+          - { api: 34, target: default, profile: pixel_7, device: 'Pixel 7, inside an app, letters at 130%', more: '--letters=1.3 --app' } # only the plain Android has the small browser this needs
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -52,7 +52,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
-          target: google_apis
+          target: ${{ matrix.target || 'google_apis' }}
           arch: x86_64
           profile: ${{ matrix.profile }}
           disable-animations: false

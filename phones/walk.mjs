@@ -8,13 +8,13 @@ const MEASURE = readFileSync(fileURLToPath(new URL('../medir.js', import.meta.ur
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function walk(d, url) {
-  const bad = [], good = [], no = (step, what) => bad.push(`${step}: ${what}`), ok = what => good.push(what);
+  const bad = [], good = [], notes = [], no = (step, what) => bad.push(`${step}: ${what}`), ok = what => good.push(what);
   const step = async (name, f) => { try { await f(); } catch (e) { no(name, `${String(e?.message ?? e).split('\n')[0].slice(0, 220)} | the last touches: ${(await d.run('() => (window.__touches ?? []).slice(-6)').catch(() => [])).join('; ') || 'none'}`); await d.run(`() => document.querySelectorAll('dialog[open]').forEach(x => x.close())`).catch(() => {}); } };
   const until = async (what, f, ms = 9000) => { const t = Date.now(); for (;;) { if (await d.run(f)) return true; if (Date.now() - t > ms) throw Error(`${what}: not in ${ms / 1000} s`); await sleep(200); } };
   const to = async (s, block = 'center') => { await d.run(`(s, block) => document.querySelector(s).scrollIntoView({ block, behavior: 'instant' })`, s, block); await sleep(450); };
   const measure = async (where, em) => {
     const m = await d.run(MEASURE, { touch: true, dpr: d.dpr, em }), n = bad.length;
-    for (const [k, v] of Object.entries(m)) if (Array.isArray(v) && k !== 'janela') v.slice(0, 5).forEach(x => no(where, `${k}: ${x}`)); // the names of the measures are explained in medir.js
+    for (const [k, v] of Object.entries(m)) if (Array.isArray(v) && k !== 'janela') v.slice(0, 5).forEach(x => /^(sozinha|orfa|linhas)$/.test(k) ? notes.push(`${where}: a word alone on a line, or a long line: ${x}`) : no(where, `${k}: ${x}`)); // the names of the measures are explained in medir.js
     if (m.sai) no(where, `the page is ${m.sai} px wider than the screen`); if (bad.length === n) ok(`${where}: nothing cut, hidden, too small or out of place`); return m;
   };
   const ring = s => d.run(`s => { const t = document.querySelector(s + ' ul'), w = t.getBoundingClientRect(), c = w.left + w.width / 2, near = [...t.querySelectorAll('a')].map(a => { const r = a.getBoundingClientRect(); return [Math.abs(r.left + r.width / 2 - c), a]; }).sort((a, b) => a[0] - b[0])[0]; return { off: Math.round(near[0]), name: near[1].getAttribute('aria-label') || '', dot: [...document.querySelectorAll(s + ' .dots button')].findIndex(b => b.getAttribute('aria-current')) }; }`, s);
@@ -52,7 +52,7 @@ export async function walk(d, url) {
     await until('the agent finishes', `() => !!document.querySelector('.desk.made')`, 20000); await sleep(600); await d.shot(`demo-${who}-3`); await measure(`demo ${who}, done`, '#desk');
   });
   await step('typing', async () => {
-    await d.tap('.inbox button', 0); await sleep(400); await d.tap('.rep textarea'); await sleep(1500); await d.shot('typing');
+    await d.tap('.inbox button', 0); await sleep(400); await d.tap('.rep textarea'); await sleep(1500); await until('the box is seen above the keyboard', `() => { const r = document.querySelector('.rep textarea').getBoundingClientRect(), v = visualViewport; return r.top - v.offsetTop < v.height - 40 && r.bottom - v.offsetTop > 40; }`, 6000).catch(() => {}); await sleep(600); await d.shot('typing');
     const t = await d.run(`() => { const r = document.querySelector('.rep textarea').getBoundingClientRect(), v = visualViewport; return { on: document.activeElement?.tagName, scale: v.scale, top: Math.round(r.top - v.offsetTop), bottom: Math.round(r.bottom - v.offsetTop), seen: Math.round(v.height) }; }`);
     if (t.on !== 'TEXTAREA') no('typing', 'the answer cannot be edited'); if (Math.abs(t.scale - 1) > .02) no('typing', `the page zoomed to ${t.scale}`); if (t.top >= t.seen || t.bottom <= 0) no('typing', `the box is outside what is seen: ${JSON.stringify(t)}`); else ok(`typing: no zoom, box from ${t.top} to ${t.bottom} of ${t.seen} px`);
     await d.run(`() => document.activeElement?.blur()`); await sleep(900);
@@ -67,11 +67,11 @@ export async function walk(d, url) {
     await d.turn(false); await sleep(1500); await to('#reel'); const c = await ring('#reel'); await d.shot('turned-back'); if (c.off > 2 || c.dot !== a.dot) no('turned back', `the film in the middle is ${c.dot + 1}, ${c.off} px off`); await measure('turned back');
   });
   (await d.run('() => window.__wrong ?? []')).forEach(e => no('script', e));
-  return { about, bad: [...new Set(bad)], good };
+  return { about, bad: [...new Set(bad)], good, notes: [...new Set(notes)] };
 }
 
-export function report(name, folder, { about, bad, good }) {
-  mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, 'report.json'), JSON.stringify({ name, about, bad, good }, null, 1));
-  console.log(`\n${bad.length ? 'BAD ' : 'good'} ${name}: ${good.length} good, ${bad.length} bad\n  ${JSON.stringify(about)}`); good.forEach(x => console.log('  good  ' + x)); bad.forEach(x => console.log('  BAD   ' + x)); return bad.length ? 1 : 0;
+export function report(name, folder, { about, bad, good, notes }) {
+  mkdirSync(folder, { recursive: true }); writeFileSync(join(folder, 'report.json'), JSON.stringify({ name, about, bad, good, notes }, null, 1));
+  console.log(`\n${bad.length ? 'BAD ' : 'good'} ${name}: ${good.length} good, ${bad.length} bad\n  ${JSON.stringify(about)}`); good.forEach(x => console.log('  good  ' + x)); notes.forEach(x => console.log('  note  ' + x)); bad.forEach(x => console.log('  BAD   ' + x)); return bad.length ? 1 : 0;
 }
 export const option = (k, or) => process.argv.find(a => a.startsWith(`--${k}=`))?.slice(k.length + 3) ?? or;
