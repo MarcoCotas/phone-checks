@@ -33,13 +33,14 @@ export async function walk(d, url) {
   });
 
   await step('film by itself', async () => { await to('#reel'); await until('the film in the middle moves by itself, without sound', `() => { const v = document.querySelector('#reel video.in'); return !!v && v.currentTime > .3 && v.muted && !v.webkitDisplayingFullscreen; }`, 12000); await d.shot('film-by-itself'); ok('the film in the middle moves by itself'); });
-  for (const [s, what] of [['#reel', 'film'], ['#fan', 'poster']]) await step(what, async () => {
+  const posters = await d.run(`() => !!document.querySelector('#fan')`);   // not every version of the page has them
+  for (const [s, what] of [['#reel', 'film'], ...(posters ? [['#fan', 'poster']] : [])]) await step(what, async () => {
     await to(s); const y = await d.run('() => scrollY'); await d.tap(`${s} li:not([aria-hidden]) a[tabindex="0"]`); await until(`${what} opens`, `() => !!document.querySelector('dialog[open]')`);
     if (what === 'film') await until('the film plays', `() => { const v = document.querySelector('dialog video'); return !!v && !v.paused && v.currentTime > .5; }`, 15000).catch(e => no('film', e.message)); else await until('the poster is there', `() => { const i = document.querySelector('dialog img'); return !!i && i.complete && i.naturalWidth > 0; }`);
     await sleep(500); await d.shot(`${what}-open`); await measure(`${what} open`); await d.tap('dialog[open] .tools .btn'); await until(`${what} closes`, `() => !document.querySelector('dialog[open]')`); await sleep(500);
     const back = await d.run('() => scrollY'); if (Math.abs(back - y) > 3) no(what, `closed at ${back} px and it had opened at ${y}`); else ok(`${what}: opens, shows, closes and the page stays where it was`);
   });
-  if (d.swipe) for (const [s, what] of [['#reel', 'films'], ['#fan', 'posters']]) await step(`swipe ${what}`, async () => {
+  if (d.swipe) for (const [s, what] of [['#reel', 'films'], ...(posters ? [['#fan', 'posters']] : [])]) await step(`swipe ${what}`, async () => {
     await to(s); const a = await ring(s), y = await d.run('() => scrollY'); await d.swipe(s, -.45); await sleep(1500); const b = await ring(s); await d.shot(`swipe-${what}`);
     if (b.off > 2) no(`swipe ${what}`, `stopped ${b.off} px from the middle`); if (b.dot === a.dot) no(`swipe ${what}`, 'nothing moved'); if (Math.abs(await d.run('() => scrollY') - y) > 3) no(`swipe ${what}`, 'the page moved too'); if (b.off <= 2 && b.dot !== a.dot) ok(`swipe ${what}: from ${a.dot + 1} to ${b.dot + 1}, in the middle`);
   });
