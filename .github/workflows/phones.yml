@@ -11,6 +11,7 @@ jobs:
     name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
     strategy:
       fail-fast: false
+      max-parallel: 3
       matrix:
         include:
           - { on: macos-26, ios: '26.5', device: iPhone 17e }

@@ -9,7 +9,7 @@ const sleep = ms => new Promise(r => setTimeout(r, ms));
 
 export async function walk(d, url) {
   const bad = [], good = [], no = (step, what) => bad.push(`${step}: ${what}`), ok = what => good.push(what);
-  const step = async (name, f) => { try { await f(); } catch (e) { no(name, String(e?.message ?? e).split('\n')[0].slice(0, 220)); await d.run(`() => document.querySelectorAll('dialog[open]').forEach(x => x.close())`).catch(() => {}); } };
+  const step = async (name, f) => { try { await f(); } catch (e) { no(name, `${String(e?.message ?? e).split('\n')[0].slice(0, 220)} | the last touches: ${(await d.run('() => (window.__touches ?? []).slice(-6)').catch(() => [])).join('; ') || 'none'}`); await d.run(`() => document.querySelectorAll('dialog[open]').forEach(x => x.close())`).catch(() => {}); } };
   const until = async (what, f, ms = 9000) => { const t = Date.now(); for (;;) { if (await d.run(f)) return true; if (Date.now() - t > ms) throw Error(`${what}: not in ${ms / 1000} s`); await sleep(200); } };
   const to = async (s, block = 'center') => { await d.run(`(s, block) => document.querySelector(s).scrollIntoView({ block, behavior: 'instant' })`, s, block); await sleep(450); };
   const measure = async (where, em) => {
@@ -19,7 +19,7 @@ export async function walk(d, url) {
   };
   const ring = s => d.run(`s => { const t = document.querySelector(s + ' ul'), w = t.getBoundingClientRect(), c = w.left + w.width / 2, near = [...t.querySelectorAll('a')].map(a => { const r = a.getBoundingClientRect(); return [Math.abs(r.left + r.width / 2 - c), a]; }).sort((a, b) => a[0] - b[0])[0]; return { off: Math.round(near[0]), name: near[1].getAttribute('aria-label') || '', dot: [...document.querySelectorAll(s + ' .dots button')].findIndex(b => b.getAttribute('aria-current')) }; }`, s);
 
-  await d.go(url); await d.run(`() => { window.__wrong = []; addEventListener('error', e => __wrong.push(e.message)); addEventListener('unhandledrejection', e => __wrong.push(String(e.reason))); return document.fonts.ready.then(() => 1); }`); await sleep(1800); await d.shot('00-top');
+  await d.go(url); await d.run(`() => { window.__wrong = []; window.__touches = []; for (const t of ['touchstart', 'touchcancel', 'pointerdown', 'click']) addEventListener(t, e => { const p = e.touches?.[0] ?? e; __touches.push([t, e.pointerType, Math.round(p.clientX) + ',' + Math.round(p.clientY), e.target.tagName, e.target.className].join(' ')); }, { capture: true, passive: true }); addEventListener('error', e => __wrong.push(e.message)); addEventListener('unhandledrejection', e => __wrong.push(String(e.reason))); return document.fonts.ready.then(() => 1); }`); await sleep(1800); await d.shot('00-top');
   const about = await d.run(`() => { const i = document.createElement('i'); i.style.cssText = 'position:fixed;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)'; document.body.append(i); const p = getComputedStyle(i).padding; i.remove(); return { ua: navigator.userAgent, screen: [screen.width, screen.height], inner: [innerWidth, innerHeight], seen: visualViewport && [Math.round(visualViewport.width), Math.round(visualViewport.height)], scale: visualViewport?.scale, dpr: devicePixelRatio, safe: p, font: [...document.fonts].some(f => f.family.includes('Rethink Sans') && f.status === 'loaded') }; }`);
   if (about.scale !== 1) no('top', `opens zoomed at ${about.scale}`); if (!about.font) no('top', 'the page font did not load');
 
