@@ -1,0 +1,61 @@
+# The walk in walk.mjs, in simulated iPhones, iPads and Android phones. Standard GitHub machines are free in a public repository.
+name: Phones
+on:
+  workflow_dispatch:
+    inputs:
+      url: { description: Page to check, default: 'https://marcocotas.com/' }
+permissions: { contents: read }
+env: { PAGE: '${{ inputs.url }}' }
+jobs:
+  apple:
+    name: ${{ matrix.device }}, iOS ${{ matrix.ios }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { on: macos-26, ios: '26.5', device: iPhone 17e }
+          - { on: macos-26, ios: '26.5', device: iPhone 17 Pro Max }
+          - { on: macos-26, ios: '26.5', device: iPad mini (A17 Pro) }
+          - { on: macos-26, ios: '26.5', device: iPad Pro 13-inch (M5) }
+          - { on: macos-15, ios: '18.6', device: iPhone SE (3rd generation) }
+          - { on: macos-15, ios: '18.6', device: iPhone 16 }
+    runs-on: ${{ matrix.on }}
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: sudo safaridriver --enable
+      - run: node phones/iphone.mjs "${{ matrix.device }}" pictures --ios=${{ matrix.ios }} --url="$PAGE"
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: '${{ matrix.device }}, iOS ${{ matrix.ios }}', path: pictures, retention-days: 7 }
+  android:
+    name: ${{ matrix.device }}, Android API ${{ matrix.api }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { api: 36, profile: pixel_7, device: Pixel 7 }
+          - { api: 34, profile: small_phone, device: Small phone }
+          - { api: 35, profile: medium_tablet, device: Tablet }
+          - { api: 36, profile: pixel_7, device: 'Pixel 7, letters at 130%', more: '--letters=1.3' }
+          - { api: 36, profile: pixel_7, device: 'Pixel 7, inside an app, letters at 130%', more: '--letters=1.3 --app' }
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm i --no-save --no-audit --no-fund playwright-core
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: ${{ matrix.profile }}
+          disable-animations: false
+          script: node phones/android.mjs "${{ matrix.device }}" pictures --url="$PAGE" ${{ matrix.more }}
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with: { name: '${{ matrix.device }}, Android API ${{ matrix.api }}', path: pictures, retention-days: 7 }
